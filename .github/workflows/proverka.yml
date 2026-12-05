@@ -1,0 +1,78 @@
+name: Проверка комплектов Штирлица
+on:
+  workflow_dispatch:
+    inputs:
+      relis:
+        description: 'тег выпуска-кандидата'
+        default: kandidat
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, imya: arm}
+          - {runner: macos-15-intel, imya: intel}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Скачать Mac-комплект
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ inputs.relis }}" --repo "$GITHUB_REPOSITORY" -p 'Shtirlits-macOS-*.zip' -p SHA256SUMS -D "$RUNNER_TEMP/k"
+          cd "$RUNNER_TEMP/k" && grep macOS SHA256SUMS | shasum -a 256 -c -
+      - name: Как у ученика, из Загрузок
+        run: sh ci/mac.sh "$RUNNER_TEMP/k"/Shtirlits-macOS-*.zip "$RUNNER_TEMP/itog-${{ matrix.imya }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: itog-${{ matrix.imya }}
+          path: ${{ runner.temp }}/itog-${{ matrix.imya }}.json
+          if-no-files-found: ignore
+          retention-days: 7
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Скачать Windows-комплект
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release download "${{ inputs.relis }}" --repo "$GITHUB_REPOSITORY" -p 'Shtirlits-Windows-*.zip' -p SHA256SUMS -D "$RUNNER_TEMP/k"
+          cd "$RUNNER_TEMP/k" && grep Windows SHA256SUMS | sha256sum -c -
+      - name: Установка как у ученика
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          New-Item -ItemType Directory -Force C:\ci-tmp | Out-Null; $env:TEMP = 'C:\ci-tmp'; $env:TMP = 'C:\ci-tmp'
+          $zip = Get-ChildItem "$env:RUNNER_TEMP\k\Shtirlits-Windows-*.zip" | Select-Object -First 1
+          $dst = Join-Path $HOME 'Штирлиц'
+          python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" $zip.FullName $dst
+          python ci/proverka.py $dst "$env:RUNNER_TEMP\itog-windows.json"
+          if ($LASTEXITCODE) { exit 1 }
+          # START.cmd: окно открывается и не падает
+          Push-Location $dst
+          $p = Start-Process cmd -ArgumentList '/c','START.cmd' -PassThru -WindowStyle Hidden
+          Start-Sleep 12
+          Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*install.py*--launch*' } | ForEach-Object { "START.cmd: окно установщика запущено, pid $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force }
+          Pop-Location
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: itog-windows
+          path: ${{ runner.temp }}/itog-windows.json
+          if-no-files-found: ignore
+          retention-days: 7
