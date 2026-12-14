@@ -60,6 +60,26 @@ try:
     step('главная открывается, H1 «Штирлиц»', 'Штирлиц' in home_html, bytes=len(home_html))
     again = install.start_student_cabinet(root, open_browser=False)
     step('повторный запуск использует тот же кабинет', again['state'] == 'already_running')
+    # Ярлык «Штирлиц» на рабочем столе: делает сам штатный запуск, повтор не плодит дублей.
+    if sys.platform == 'win32':
+        ps = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;$d=[Environment]::GetFolderPath('Desktop');"
+              "$n=@(Get-ChildItem -LiteralPath $d -Filter '*.lnk' | Where-Object { $_.BaseName -eq $env:N }).Count;"
+              "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d ($env:N+'.lnk')));"
+              "Write-Output $n;Write-Output $s.TargetPath;Write-Output $d")
+        r = subprocess.run(['powershell.exe', '-NoProfile', '-Command', ps], env=dict(os.environ, N='Штирлиц'), capture_output=True, timeout=60)
+        lines = r.stdout.decode('utf-8', 'replace').strip().splitlines() + ['', '', '']
+        target = lines[1].strip()
+        step('ярлык Штирлиц.lnk на рабочем столе ведёт на START.cmd', lines[0].strip() == '1' and target.lower() == str(root / 'START.cmd').lower() and pathlib.Path(target).is_file(),
+             count=lines[0].strip(), target=target, desktop=lines[2].strip(), err=r.stderr.decode('utf-8', 'replace')[-300:])
+    else:
+        desk = pathlib.Path.home() / 'Desktop'; lnk = desk / 'Штирлиц.command'
+        text = lnk.read_text(encoding='utf-8') if lnk.is_file() else ''
+        start = root / 'START.command'
+        q = subprocess.run(['xattr', '-p', 'com.apple.quarantine', str(lnk)], capture_output=True)
+        syn = subprocess.run(['sh', '-n', str(lnk)], capture_output=True)
+        same = [p.name for p in desk.iterdir() if 'Штирлиц' in p.name] if desk.is_dir() else []
+        step('ярлык Штирлиц.command на рабочем столе ведёт на START.command', lnk.is_file() and os.access(lnk, os.X_OK) and str(start) in text and start.is_file()
+             and q.returncode != 0 and syn.returncode == 0 and len(same) == 1, files=same, text=text[-200:], quarantine=q.returncode == 0)
 finally:
     if pid:
         try:
