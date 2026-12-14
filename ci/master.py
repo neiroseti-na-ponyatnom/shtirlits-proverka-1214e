@@ -17,7 +17,7 @@ def check(name, ok, **info):
     out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
 
 import test_onboarding_ai as t
-for cls in (t.TrialAfterWizardTests, t.CollectLimitTests, t.KimiCliTests, t.AgentNotesTests):
+for cls in (t.TrialAfterWizardTests, t.AutoRefreshTests, t.CollectLimitTests, t.KimiCliTests, t.AgentNotesTests):
     for name in unittest.defaultTestLoader.getTestCaseNames(cls):
         result = unittest.TestResult(); cls(name).run(result)
         problems = [str(x[1])[-400:] for x in result.failures + result.errors]
