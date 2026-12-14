@@ -16,12 +16,15 @@ jobs:
           - {runner: macos-15, imya: arm}
           - {runner: macos-15-intel, imya: intel}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Скачать Mac-комплект
         env:
           GH_TOKEN: ${{ github.token }}
@@ -30,21 +33,36 @@ jobs:
           cd "$RUNNER_TEMP/k" && grep macOS SHA256SUMS | shasum -a 256 -c -
       - name: Как у ученика, из Загрузок
         run: sh ci/mac.sh "$RUNNER_TEMP/k"/Shtirlits-macOS-*.zip "$RUNNER_TEMP/itog-${{ matrix.imya }}.json"
+      - name: Разбор кабинета
+        if: always()
+        run: |
+          ROOT=$(find "$HOME/Shtirlits-ucheb" -maxdepth 2 -name START.command -exec dirname {} \;)
+          "$ROOT/.venv/bin/python" ci/cab_debug.py "$ROOT"
+      - name: E2E 65 постов — API и подписка (npm)
+        if: always()
+        run: |
+          for d in claude codex kimi mcode; do (cd ci/fake-cli/$d && npm pack -q --pack-destination "$RUNNER_TEMP/npm"); done
+          npm i -g "$RUNNER_TEMP"/npm/*.tgz
+          ROOT=$(find "$HOME/Shtirlits-ucheb" -maxdepth 2 -name START.command -exec dirname {} \;)
+          "$ROOT/.venv/bin/python" ci/e2e.py "$ROOT" "$RUNNER_TEMP/e2e-${{ matrix.imya }}.json" ci/fake-cli
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: itog-${{ matrix.imya }}
-          path: ${{ runner.temp }}/itog-${{ matrix.imya }}.json
+          path: ${{ runner.temp }}/*.json
           if-no-files-found: ignore
           retention-days: 7
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Скачать Windows-комплект
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,16 +81,35 @@ jobs:
           python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" $zip.FullName $dst
           python ci/proverka.py $dst "$env:RUNNER_TEMP\itog-windows.json"
           if ($LASTEXITCODE) { exit 1 }
-          # START.cmd: окно открывается и не падает
           Push-Location $dst
           $p = Start-Process cmd -ArgumentList '/c','START.cmd' -PassThru -WindowStyle Hidden
           Start-Sleep 12
           Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*install.py*--launch*' } | ForEach-Object { "START.cmd: окно установщика запущено, pid $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force }
           Pop-Location
+      - name: E2E 65 постов — API и подписка (npm, .cmd)
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($d in 'claude','codex','kimi','mcode') { Push-Location "ci/fake-cli/$d"; npm pack -q --pack-destination "$env:RUNNER_TEMP\npm"; Pop-Location }
+          npm i -g (Get-ChildItem "$env:RUNNER_TEMP\npm\*.tgz").FullName
+          Get-Command claude, codex, kimi, mcode | Format-Table Name, Source -AutoSize
+          $dst = Join-Path $HOME 'Штирлиц'
+          & "$dst\.venv\Scripts\python.exe" ci/e2e.py $dst "$env:RUNNER_TEMP\e2e-windows.json" ci/fake-cli
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Настоящие npm Claude Code и Codex находятся и запускаются
+        if: always()
+        shell: pwsh
+        run: |
+          npm uninstall -g @anthropic-ai/claude-code codex-fake-shtirlits
+          npm i -g @anthropic-ai/claude-code @openai/codex
+          Get-Command claude, codex | Format-Table Name, Source -AutoSize
+          $dst = Join-Path $HOME 'Штирлиц'
+          & "$dst\.venv\Scripts\python.exe" ci/real_npm.py $dst
+          if ($LASTEXITCODE) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: itog-windows
-          path: ${{ runner.temp }}/itog-windows.json
+          path: ${{ runner.temp }}/*.json
           if-no-files-found: ignore
           retention-days: 7

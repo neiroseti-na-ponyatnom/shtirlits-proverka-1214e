@@ -1,0 +1,7 @@
+{
+ "name": "@anthropic-ai/claude-code",
+ "version": "0.0.1-shtirlits-test",
+ "bin": {
+  "claude": "cli.js"
+ }
+}

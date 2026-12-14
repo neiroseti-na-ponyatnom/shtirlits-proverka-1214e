@@ -1,0 +1,7 @@
+{
+ "name": "codex-fake-shtirlits",
+ "version": "0.0.1",
+ "bin": {
+  "codex": "codex.js"
+ }
+}

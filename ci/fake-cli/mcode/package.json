@@ -1,0 +1,7 @@
+{
+ "name": "mcode-fake-shtirlits",
+ "version": "0.0.1",
+ "bin": {
+  "mcode": "mcode.js"
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "name": "kimi-fake-shtirlits",
+ "version": "0.0.1",
+ "bin": {
+  "kimi": "kimi.js"
+ }
+}
