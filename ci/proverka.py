@@ -64,8 +64,8 @@ try:
     if sys.platform == 'win32':
         ps = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;$d=[Environment]::GetFolderPath('Desktop');"
               "$n=@(Get-ChildItem -LiteralPath $d -Filter '*.lnk' | Where-Object { $_.BaseName -eq $env:N }).Count;"
-              "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d ($env:N+'.lnk')));"
-              "Write-Output $n;Write-Output $s.TargetPath;Write-Output $d")
+              "$s=(New-Object -ComObject Shell.Application).Namespace($d).ParseName($env:N+'.lnk').GetLink;"
+              "Write-Output $n;Write-Output $s.Path;Write-Output $d")
         r = subprocess.run(['powershell.exe', '-NoProfile', '-Command', ps], env=dict(os.environ, N='Штирлиц'), capture_output=True, timeout=60)
         lines = r.stdout.decode('utf-8', 'replace').strip().splitlines() + ['', '', '']
         target = lines[1].strip()
