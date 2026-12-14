@@ -89,6 +89,8 @@ jobs:
       - name: E2E 65 постов — API и подписка (npm, .cmd)
         if: always()
         shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\npm" | Out-Null; foreach ($d in 'claude','codex','kimi','mcode') { Push-Location "ci/fake-cli/$d"; npm pack -q --pack-destination "$env:RUNNER_TEMP\npm"; Pop-Location }
           npm i -g (Get-ChildItem "$env:RUNNER_TEMP\npm\*.tgz").FullName
