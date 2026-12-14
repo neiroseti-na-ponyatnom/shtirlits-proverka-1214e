@@ -41,7 +41,7 @@ jobs:
       - name: E2E 65 постов — API и подписка (npm)
         if: always()
         run: |
-          for d in claude codex kimi mcode; do (cd ci/fake-cli/$d && npm pack -q --pack-destination "$RUNNER_TEMP/npm"); done
+          mkdir -p "$RUNNER_TEMP/npm"; for d in claude codex kimi mcode; do (cd ci/fake-cli/$d && npm pack -q --pack-destination "$RUNNER_TEMP/npm"); done
           npm i -g "$RUNNER_TEMP"/npm/*.tgz
           ROOT=$(find "$HOME/Shtirlits-ucheb" -maxdepth 2 -name START.command -exec dirname {} \;)
           "$ROOT/.venv/bin/python" ci/e2e.py "$ROOT" "$RUNNER_TEMP/e2e-${{ matrix.imya }}.json" ci/fake-cli
@@ -90,7 +90,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          foreach ($d in 'claude','codex','kimi','mcode') { Push-Location "ci/fake-cli/$d"; npm pack -q --pack-destination "$env:RUNNER_TEMP\npm"; Pop-Location }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\npm" | Out-Null; foreach ($d in 'claude','codex','kimi','mcode') { Push-Location "ci/fake-cli/$d"; npm pack -q --pack-destination "$env:RUNNER_TEMP\npm"; Pop-Location }
           npm i -g (Get-ChildItem "$env:RUNNER_TEMP\npm\*.tgz").FullName
           Get-Command claude, codex, kimi, mcode | Format-Table Name, Source -AutoSize
           $dst = Join-Path $HOME 'Штирлиц'
