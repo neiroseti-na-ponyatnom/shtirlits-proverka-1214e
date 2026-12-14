@@ -1,4 +1,4 @@
-"""Путь мастера до галочек и поиск Kimi на установленном комплекте (заглушки вместо Telegram и нейросети).
+"""Новый кабинет (меню, идеи, первый запуск из 4 шагов), путь до разрешений и поиск Kimi на установленном комплекте (заглушки вместо Telegram и нейросети).
 Запускается Python-окружением самого комплекта. Платных вызовов и сети нет."""
 import json, os, sys, tempfile, unittest
 from pathlib import Path
@@ -18,6 +18,13 @@ def check(name, ok, **info):
 
 import test_onboarding_ai as t
 for cls in (t.TrialAfterWizardTests, t.AutoRefreshTests, t.CollectLimitTests, t.KimiCliTests, t.AgentNotesTests):
+    for name in unittest.defaultTestLoader.getTestCaseNames(cls):
+        result = unittest.TestResult(); cls(name).run(result)
+        problems = [str(x[1])[-400:] for x in result.failures + result.errors]
+        check(cls.__name__ + '.' + name, result.wasSuccessful() and not result.skipped, problems=problems, skipped=len(result.skipped))
+
+import test_novyi_kabinet as nk_t
+for cls in (nk_t.KabinetRoutesTests, nk_t.FirstStepTests):
     for name in unittest.defaultTestLoader.getTestCaseNames(cls):
         result = unittest.TestResult(); cls(name).run(result)
         problems = [str(x[1])[-400:] for x in result.failures + result.errors]

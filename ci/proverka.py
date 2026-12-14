@@ -58,6 +58,8 @@ try:
     home_html = home.read().decode('utf-8')
     step('страница настроек открывается', 'Штирлиц' in page or 'Telegram' in page, bytes=len(page))
     step('главная открывается, H1 «Штирлиц»', 'Штирлиц' in home_html, bytes=len(home_html))
+    step('новый кабинет: меню «Сегодня / Идеи для постов / Конкуренты» и приветствие первого запуска',
+         all(x in home_html for x in ('>Сегодня<', 'Идеи для постов', 'Конкуренты', 'Начать настройку')) and '<script' not in home_html)
     again = install.start_student_cabinet(root, open_browser=False)
     step('повторный запуск использует тот же кабинет', again['state'] == 'already_running')
     # Ярлык «Штирлиц» на рабочем столе: делает сам штатный запуск, повтор не плодит дублей.
